@@ -1,4 +1,4 @@
-use isahc::{prelude::*, Request};
+use isahc::{prelude::*, HttpClient, Request};
 use testserver::{mock, socks4::Socks4Server};
 
 #[test]
@@ -94,4 +94,48 @@ fn proxy_blacklist_works() {
         .unwrap();
 
     assert_eq!(m.requests_received(), 1);
+}
+
+#[test]
+fn fresh_connect_opens_a_new_connection_through_the_proxy() {
+    // Our test server stands in for the proxy, so every connection the client
+    // opens is a connection to it.
+    let m = mock!();
+    let proxy = m.url().parse::<http::Uri>().unwrap();
+
+    // Fake upstream URI to connect to.
+    let upstream = "http://127.0.0.2:1234/";
+
+    let client = HttpClient::builder()
+        .proxy(Some(proxy))
+        // Keep one connection, so that a fresh one replaces the cached one.
+        .connection_cache_size(1)
+        .build()
+        .unwrap();
+
+    // Send a request and return the local address of the connection that
+    // carried it. Reading the body to its end puts the connection back in the
+    // cache before the next request starts.
+    let send = |fresh_connect: bool| {
+        let mut builder = Request::get(upstream);
+        if fresh_connect {
+            builder = builder.fresh_connect(true);
+        }
+
+        let mut response = client.send(builder.body(()).unwrap()).unwrap();
+        response.consume().unwrap();
+        response.local_addr().unwrap()
+    };
+
+    let first = send(false);
+    let reused = send(false);
+    let fresh = send(true);
+    let after = send(false);
+
+    assert_eq!(reused, first);
+    assert_ne!(fresh, first);
+    assert_eq!(after, fresh);
+
+    // Every request reached the proxy.
+    assert_eq!(m.requests_received(), 4);
 }

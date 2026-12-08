@@ -77,6 +77,7 @@ define_request_config! {
     interface: Option<NetworkInterface>,
     ip_version: Option<IpVersion>,
     dial: Option<Dialer>,
+    fresh_connect: Option<bool>,
     proxy: Option<Option<http::Uri>>,
     proxy_blacklist: Option<proxy::Blacklist>,
     proxy_authentication: Option<Proxy<Authentication>>,
@@ -177,6 +178,10 @@ impl SetOpt for RequestConfig {
 
         if let Some(dialer) = self.dial.as_ref() {
             dialer.set_opt(easy)?;
+        }
+
+        if let Some(enable) = self.fresh_connect {
+            easy.fresh_connect(enable)?;
         }
 
         if let Some(proxy) = self.proxy.as_ref() {

@@ -335,6 +335,35 @@ pub trait Configurable: request::WithRequestConfig {
         })
     }
 
+    /// Send the request over a new connection instead of reusing one from
+    /// the connection cache.
+    ///
+    /// The new connection uses the same settings as any other connection for
+    /// this request, including the proxy. When the request completes, the
+    /// connection joins the client's connection cache. Connections that were
+    /// already cached stay open, and a later request may use one of them
+    /// instead. To make the new connection replace the cached one, limit the
+    /// cache to one connection with
+    /// [`HttpClientBuilder::connection_cache_size`](crate::HttpClientBuilder::connection_cache_size).
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// use isahc::{prelude::*, Request};
+    ///
+    /// Request::get("https://example.org")
+    ///     .fresh_connect(true)
+    ///     .body(())?
+    ///     .send()?;
+    /// # Ok::<(), isahc::Error>(())
+    /// ```
+    #[must_use = "builders have no effect if unused"]
+    fn fresh_connect(self, enable: bool) -> Self {
+        self.with_config(move |config| {
+            config.fresh_connect = Some(enable);
+        })
+    }
+
     /// Bind local socket connections to a particular network interface.
     ///
     /// # Examples
